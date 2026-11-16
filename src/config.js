@@ -41,6 +41,8 @@ module.exports = {
     { id: 'hyde-park-sydney', name: 'Hyde Park… in Sydney', lat: -33.87085, lon: 151.21104, env: 'SYDNEY_CODE', prefix: 'SYD' },
     { id: 'tenerife', name: 'Mount Teide, Tenerife', lat: 28.2724, lon: -16.6425, env: 'TENERIFE_CODE', prefix: 'TEIDE' },
     { id: 'girona', name: 'Girona', lat: 41.9866, lon: 2.8243, env: 'GIRONA_CODE', prefix: 'GIRONA', km: 100 },
+    // Kailua Pier, where the Ironman World Championship swim starts.
+    { id: 'kona', name: 'Kailua-Kona, Hawaii', lat: 19.6399, lon: -155.9969, env: 'KONA_CODE', prefix: 'KONA' },
   ]
     .map(({ env: codeVar, km, ...spot }) => {
       const setting = (name) => env[codeVar.replace(/_CODE$/, '_' + name)];

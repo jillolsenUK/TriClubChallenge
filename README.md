@@ -52,7 +52,8 @@ Each week's figures (from the **weekly** columns) are saved too, so the app show
 ## Hidden prizes
 
 Faint ❄ snowflakes are hidden on the map at **the North Pole** (as far north as the map goes, about 84.5°N),
-**Hyde Park in Sydney** (a twist on the London start), **Mount Teide in Tenerife** and **Girona**. They're small
+**Hyde Park in Sydney** (a twist on the London start), **Mount Teide in Tenerife**, **Girona** and **Kailua Pier in
+Kailua-Kona, Hawaii** (the Ironman World Championship swim start). They're small
 blue snowflakes that only appear once you zoom in close (zoom level 6 by default; the page opens at about 4 on a
 desktop and 3 on a phone), so finding them means zooming in on the right part of the map. The **first** person to click each one (or the first few, see `…_WINNERS`) gets that spot's
 prize code, worth 50 km (Girona: 100 km). The finder chooses how to use it: as a **present** 🎁, adding the km to their own
@@ -61,7 +62,7 @@ again if they click again in the same browser. They send the code and their choi
 the Present (Charm) columns of their team, or to the Prank (Hex) columns of the team they picked.
 
 Codes are never in the page; only the server knows them. Set each spot's code in the Azure environment variables:
-`NORTH_POLE_CODE`, `SYDNEY_CODE`, `TENERIFE_CODE`, `GIRONA_CODE`. Without one, a random code (e.g. `TEIDE-Y6JT58`) is
+`NORTH_POLE_CODE`, `SYDNEY_CODE`, `TENERIFE_CODE`, `GIRONA_CODE`, `KONA_CODE`. Without one, a random code (e.g. `TEIDE-Y6JT58`) is
 made, and the app's log lists every spot's code at startup and records when each is found. Setting a new code for a spot
 hides a fresh prize there (restart the web app if it doesn't take effect). That's also how to reset a prize while
 testing: use throwaway codes like `TEST-1`, `TEST-2`, then set the real codes before launch. A finder's browser only
@@ -105,14 +106,14 @@ npm test
 | `IMAGES_SHEET` | `Images` | Tab holding the team pictures |
 | `IMAGES_REFRESH_MINUTES` | `60` | How often to re-read the team pictures |
 | `IMAGES_XLSX_URL` | – | Use any `.xlsx` URL for the team pictures instead |
-| `NORTH_POLE_CODE`, `SYDNEY_CODE`, `TENERIFE_CODE`, `GIRONA_CODE` | random, shown in the log | Each hidden prize's code; a new value starts a new hunt there |
+| `NORTH_POLE_CODE`, `SYDNEY_CODE`, `TENERIFE_CODE`, `GIRONA_CODE`, `KONA_CODE` | random, shown in the log | Each hidden prize's code; a new value starts a new hunt there |
 | `PRIZE_KM` | `50` | km each hidden prize is worth (shown to the finder), apart from Girona |
-| `NORTH_POLE_KM`, `SYDNEY_KM`, `TENERIFE_KM`, `GIRONA_KM` | `50`, `50`, `50`, `100` | km for one spot's prize |
-| `NORTH_POLE_WINNERS`, `SYDNEY_WINNERS`, `TENERIFE_WINNERS`, `GIRONA_WINNERS` | `PRIZE_WINNERS` (1) | How many finders win that prize. With more than one, each gets their own numbered code (e.g. `TriCamp2027-1`, `TriCamp2027-2`) |
+| `NORTH_POLE_KM`, `SYDNEY_KM`, `TENERIFE_KM`, `GIRONA_KM`, `KONA_KM` | `50`, `50`, `50`, `100`, `50` | km for one spot's prize |
+| `NORTH_POLE_WINNERS`, `SYDNEY_WINNERS`, `TENERIFE_WINNERS`, `GIRONA_WINNERS`, `KONA_WINNERS` | `PRIZE_WINNERS` (1) | How many finders win that prize. With more than one, each gets their own numbered code (e.g. `TriCamp2027-1`, `TriCamp2027-2`) |
 | `PRIZE_WINNERS` | `1` | The same, for every prize without its own setting |
-| `NORTH_POLE_ENABLED`, `SYDNEY_ENABLED`, `TENERIFE_ENABLED`, `GIRONA_ENABLED` | `true` | `false` hides that spot's snowflake and stops it being claimed |
+| `NORTH_POLE_ENABLED`, `SYDNEY_ENABLED`, `TENERIFE_ENABLED`, `GIRONA_ENABLED`, `KONA_ENABLED` | `true` | `false` hides that spot's snowflake and stops it being claimed |
 | `PRIZE_ZOOM` | `6` | How far you must zoom in before the snowflakes appear (higher = harder) |
-| `NORTH_POLE_ZOOM`, `SYDNEY_ZOOM`, `TENERIFE_ZOOM`, `GIRONA_ZOOM` | `PRIZE_ZOOM` | The same, for one spot |
+| `NORTH_POLE_ZOOM`, `SYDNEY_ZOOM`, `TENERIFE_ZOOM`, `GIRONA_ZOOM`, `KONA_ZOOM` | `PRIZE_ZOOM` | The same, for one spot |
 | `SHOW_VISIT_COUNTER` | `false` | Show the number of site visits at the bottom of the page |
 | `ADMIN_KEY` | – | If set, the Refresh button asks for this key |
 | `DATA_DIR` | `./data` (`/home/data` on Azure) | Where `store.json` is kept |
