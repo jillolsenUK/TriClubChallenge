@@ -43,6 +43,8 @@ module.exports = {
     { id: 'girona', name: 'Girona', lat: 41.9866, lon: 2.8243, env: 'GIRONA_CODE', prefix: 'GIRONA', km: 100 },
     // Kailua Pier, where the Ironman World Championship swim starts.
     { id: 'kona', name: 'Kailua-Kona, Hawaii', lat: 19.6399, lon: -155.9969, env: 'KONA_CODE', prefix: 'KONA' },
+    // The Home Alone house, 671 Lincoln Avenue, Winnetka, Illinois.
+    { id: 'home-alone', name: 'the Home Alone house, Winnetka', lat: 42.1097, lon: -87.7335, env: 'HOME_ALONE_CODE', prefix: 'KEVIN' },
   ]
     .map(({ env: codeVar, km, ...spot }) => {
       const setting = (name) => env[codeVar.replace(/_CODE$/, '_' + name)];

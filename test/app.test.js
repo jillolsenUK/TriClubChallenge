@@ -369,15 +369,17 @@ const prizeSettings = (env) =>
 test('hidden prizes: 50 km each (Girona 100), appear at zoom 6, and each can be turned off or tuned', () => {
   // Kona uses the same settings pattern: KONA_CODE, KONA_ENABLED, KONA_KM, KONA_ZOOM, KONA_WINNERS.
   assert.deepStrictEqual(prizeSettings({ KONA_KM: '140', KONA_ZOOM: '11', KONA_WINNERS: '3' }).find((p) => p.id === 'kona'), { id: 'kona', km: 140, zoom: 11, winners: 3 });
+  assert.deepStrictEqual(prizeSettings({ HOME_ALONE_KM: '90', HOME_ALONE_ZOOM: '14', HOME_ALONE_WINNERS: '2' }).find((p) => p.id === 'home-alone'), { id: 'home-alone', km: 90, zoom: 14, winners: 2 });
   assert.deepStrictEqual(prizeSettings({}), [
     { id: 'north-pole', km: 50, zoom: 6, winners: 1 },
     { id: 'hyde-park-sydney', km: 50, zoom: 6, winners: 1 },
     { id: 'tenerife', km: 50, zoom: 6, winners: 1 },
     { id: 'girona', km: 100, zoom: 6, winners: 1 },
     { id: 'kona', km: 50, zoom: 6, winners: 1 },
+    { id: 'home-alone', km: 50, zoom: 6, winners: 1 },
   ]);
   assert.deepStrictEqual(
-    prizeSettings({ SYDNEY_ENABLED: 'false', TENERIFE_ENABLED: 'Off', NORTH_POLE_ENABLED: 'true', PRIZE_ZOOM: '7', GIRONA_ZOOM: '9', GIRONA_KM: '150', PRIZE_WINNERS: '2', GIRONA_WINNERS: '5', KONA_ENABLED: 'false' }),
+    prizeSettings({ SYDNEY_ENABLED: 'false', TENERIFE_ENABLED: 'Off', NORTH_POLE_ENABLED: 'true', PRIZE_ZOOM: '7', GIRONA_ZOOM: '9', GIRONA_KM: '150', PRIZE_WINNERS: '2', GIRONA_WINNERS: '5', KONA_ENABLED: 'false', HOME_ALONE_ENABLED: 'no' }),
     [
       { id: 'north-pole', km: 50, zoom: 7, winners: 2 },
       { id: 'girona', km: 150, zoom: 9, winners: 5 },
