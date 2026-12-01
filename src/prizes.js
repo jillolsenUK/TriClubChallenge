@@ -65,7 +65,54 @@ function claimPrize(data, spots, id, now = new Date(), remembered = '') {
   return reply(claim);
 }
 
-// What the page needs to place the snowflakes: never the codes.
-const publicSpots = (spots) => spots.map(({ id, name, lat, lon, km, zoom, winners }) => ({ id, name, lat, lon, km, zoom, winners }));
+// ---- Keeping the hiding places secret ----
+// The page never gets a list of where the snowflakes are. It tells the server
+// which bit of the map it is showing, and the server sends back only the
+// snowflakes inside that view, and only when it is zoomed in far enough. Each
+// comes with a token, which is the only way to claim it, so a prize can't be
+// claimed by guessing its name.
 
-module.exports = { ensurePrizes, claimPrize, publicSpots };
+function secret(data) {
+  if (!data.prizeSecret) data.prizeSecret = crypto.randomBytes(32).toString('hex');
+  return data.prizeSecret;
+}
+
+// Changes when the spot's code changes, so a reset also retires old tokens.
+const tokenFor = (data, spot) =>
+  crypto.createHmac('sha256', secret(data)).update(`${spot.id}:${data.prizes[spot.id].code}`).digest('hex').slice(0, 32);
+
+// A view is the map's edges and zoom: { n, s, e, w, z }. It may be no bigger
+// than a large screen at that zoom (8 map tiles across, 256 px each), so asking
+// about the whole world at once is refused.
+const MAX_TILES_ACROSS = 8;
+function parseView(q) {
+  const v = { n: +q.n, s: +q.s, e: +q.e, w: +q.w, z: +q.z };
+  if (![v.n, v.s, v.e, v.w, v.z].every(Number.isFinite) || !Number.isInteger(v.z) || v.z < 0 || v.z > 22) return null;
+  if (v.n < v.s || v.n > 90 || v.s < -90) return null;
+  const span = 360 / 2 ** v.z * MAX_TILES_ACROSS;
+  // East minus west, adding 360 if the view crosses the date line.
+  const lonSpan = v.e - v.w < 0 ? v.e - v.w + 360 : v.e - v.w;
+  if (lonSpan > span || v.n - v.s > span) return null;
+  return v;
+}
+
+const lonIn = (lon, w, e) => {
+  const norm = (x) => ((((x + 180) % 360) + 360) % 360) - 180;
+  const [L, W, E] = [norm(lon), norm(w), norm(e)];
+  return W <= E ? L >= W && L <= E : L >= W || L <= E; // the view may cross the date line
+};
+
+// The snowflakes in this view that are zoomed in far enough to show.
+function spotsInView(data, spots, view) {
+  ensurePrizes(data, spots);
+  return spots
+    .filter((s) => view.z >= s.zoom && s.lat >= view.s && s.lat <= view.n && lonIn(s.lon, view.w, view.e))
+    .map((s) => ({ token: tokenFor(data, s), name: s.name, lat: s.lat, lon: s.lon }));
+}
+
+const spotForToken = (data, spots, token) => {
+  ensurePrizes(data, spots);
+  return spots.find((s) => token && tokenFor(data, s) === token) || null;
+};
+
+module.exports = { ensurePrizes, claimPrize, parseView, spotsInView, spotForToken };

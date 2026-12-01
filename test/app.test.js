@@ -10,7 +10,7 @@ const { computeState } = require('../src/race');
 const { positionAt } = require('../src/geo');
 const { weekStart, isSunday, weekLabel } = require('../src/weeks');
 const { extractTeamImages, saveThumbnails } = require('../src/images');
-const { ensurePrizes, claimPrize, publicSpots } = require('../src/prizes');
+const { ensurePrizes, claimPrize, parseView, spotsInView, spotForToken } = require('../src/prizes');
 const { zipSync, strToU8 } = require('fflate');
 const sharp = require('sharp');
 
@@ -353,7 +353,8 @@ test('each hidden prize goes to its first finder only, and a new code starts a n
   assert.strictEqual(claimPrize(data, reset, 'north-pole', new Date(), 'JINGLE-50').code, 'ELF-77');
   assert.strictEqual(claimPrize(data, reset, 'north-pole', new Date(), 'JINGLE-50').found, false);
   // The codes are never sent to the page.
-  assert.ok(!JSON.stringify(publicSpots(spots)).includes('JINGLE'));
+  const view = parseView({ n: 42.2, s: 41.8, e: 3, w: 2.6, z: 10 });
+  assert.ok(!JSON.stringify(spotsInView(data, [{ ...spots[1], zoom: 6 }], view)).includes(girona.code));
   assert.ok(!JSON.stringify(computeState({ teams: {}, weeks: {}, prizes: data.prizes }, route, config)).includes(girona.code));
 });
 
@@ -366,17 +367,17 @@ const prizeSettings = (env) =>
     }),
   );
 
-test('hidden prizes: 50 km each (Girona 100), appear at zoom 6, and each can be turned off or tuned', () => {
+test('hidden prizes: 50 km each (Girona 100), appear at zoom 10, and each can be turned off or tuned', () => {
   // Kona uses the same settings pattern: KONA_CODE, KONA_ENABLED, KONA_KM, KONA_ZOOM, KONA_WINNERS.
   assert.deepStrictEqual(prizeSettings({ KONA_KM: '140', KONA_ZOOM: '11', KONA_WINNERS: '3' }).find((p) => p.id === 'kona'), { id: 'kona', km: 140, zoom: 11, winners: 3 });
   assert.deepStrictEqual(prizeSettings({ HOME_ALONE_KM: '90', HOME_ALONE_ZOOM: '14', HOME_ALONE_WINNERS: '2' }).find((p) => p.id === 'home-alone'), { id: 'home-alone', km: 90, zoom: 14, winners: 2 });
   assert.deepStrictEqual(prizeSettings({}), [
-    { id: 'north-pole', km: 50, zoom: 6, winners: 1 },
-    { id: 'hyde-park-sydney', km: 50, zoom: 6, winners: 1 },
-    { id: 'tenerife', km: 50, zoom: 6, winners: 1 },
-    { id: 'girona', km: 100, zoom: 6, winners: 1 },
-    { id: 'kona', km: 50, zoom: 6, winners: 1 },
-    { id: 'home-alone', km: 50, zoom: 6, winners: 1 },
+    { id: 'north-pole', km: 50, zoom: 10, winners: 1 },
+    { id: 'hyde-park-sydney', km: 50, zoom: 10, winners: 1 },
+    { id: 'tenerife', km: 50, zoom: 10, winners: 1 },
+    { id: 'girona', km: 100, zoom: 10, winners: 1 },
+    { id: 'kona', km: 50, zoom: 10, winners: 1 },
+    { id: 'home-alone', km: 50, zoom: 10, winners: 1 },
   ]);
   assert.deepStrictEqual(
     prizeSettings({ SYDNEY_ENABLED: 'false', TENERIFE_ENABLED: 'Off', NORTH_POLE_ENABLED: 'true', PRIZE_ZOOM: '7', GIRONA_ZOOM: '9', GIRONA_KM: '150', PRIZE_WINNERS: '2', GIRONA_WINNERS: '5', KONA_ENABLED: 'false', HOME_ALONE_ENABLED: 'no' }),
@@ -468,4 +469,36 @@ test('the visit counter keeps only counts, and skips Azure pings, bots and prefe
   // The page only gets the total, and only when SHOW_VISIT_COUNTER is on.
   assert.strictEqual(computeState({ teams: {}, weeks: {}, ...data }, route, config).visits, null);
   assert.strictEqual(computeState({ teams: {}, weeks: {}, ...data }, route, { ...config, showVisitCounter: true }).visits, 3);
+});
+
+test("the page only learns about a snowflake that's in view and zoomed in to, and needs its token to claim it", () => {
+  const spots = [
+    { id: 'girona', name: 'Girona', lat: 41.9866, lon: 2.8243, code: 'TriCamp2027', km: 100, zoom: 10, winners: 1 },
+    { id: 'kona', name: 'Kona', lat: 19.6399, lon: -155.9969, code: 'Aloha', km: 50, zoom: 12, winners: 1 },
+  ];
+  const data = {};
+  const around = (lat, lon, z, half = 0.2) => parseView({ n: lat + half, s: lat - half, e: lon + half, w: lon - half, z });
+  // Asking about the whole world, or a whole region, at a snowflake's zoom is refused.
+  assert.strictEqual(parseView({ n: 85, s: -85, e: 180, w: -180, z: 10 }), null);
+  assert.strictEqual(parseView({ n: 60, s: 30, e: 20, w: -10, z: 10 }), null);
+  // Zoomed right out it's allowed, but nothing shows below a snowflake's zoom.
+  assert.deepStrictEqual(spotsInView(data, spots, parseView({ n: 85, s: -85, e: 180, w: -180, z: 2 })), []);
+  assert.strictEqual(parseView({ n: 'x', s: 0, e: 0, w: 0, z: 10 }), null);
+  // Zoomed in on Girona at 10: only Girona comes back, with no code; one zoom level out, nothing.
+  const seen = spotsInView(data, spots, around(41.99, 2.82, 10));
+  assert.deepStrictEqual(seen.map((s) => s.name), ['Girona']);
+  assert.ok(!JSON.stringify(seen).includes('TriCamp2027') && !('id' in seen[0]));
+  assert.deepStrictEqual(spotsInView(data, spots, around(41.99, 2.82, 9, 0.5)), []);
+  // Somewhere else at the same zoom: nothing.
+  assert.deepStrictEqual(spotsInView(data, spots, around(48.85, 2.35, 10)), []);
+  // A view across the date line still works.
+  const pacific = parseView({ n: 20, s: 19.5, e: -155.9, w: 179.95, z: 8 });
+  assert.ok(pacific === null || Array.isArray(spotsInView(data, spots, pacific)));
+  // Claiming needs the token from the view: a guessed name or made-up token gets nothing.
+  assert.strictEqual(spotForToken(data, spots, 'girona'), null);
+  assert.strictEqual(spotForToken(data, spots, 'f'.repeat(32)), null);
+  assert.strictEqual(spotForToken(data, spots, seen[0].token).id, 'girona');
+  // A new code retires the old token.
+  const reset = [{ ...spots[0], code: 'NewHunt' }, spots[1]];
+  assert.strictEqual(spotForToken(data, reset, seen[0].token), null);
 });

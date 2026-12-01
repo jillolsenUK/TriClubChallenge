@@ -55,8 +55,9 @@ module.exports = {
         enabled: enabled(setting('ENABLED')),
         km: num(setting('KM'), km ?? num(env.PRIZE_KM, 50)),
         // Map zoom at which the snowflake appears: 3 is the normal view on a phone,
-        // 4 on a desktop; 6 means zooming right in on the right part of the map.
-        zoom: num(setting('ZOOM'), num(env.PRIZE_ZOOM, 6)),
+        // 4 on a desktop, 6 a region, 10 a city. Higher also makes it slower to
+        // find by script (the server only answers about small areas at a time).
+        zoom: num(setting('ZOOM'), num(env.PRIZE_ZOOM, 10)),
         // How many finders (groups) can win this prize. Each gets their own code.
         winners: Math.max(1, Math.floor(num(setting('WINNERS'), num(env.PRIZE_WINNERS, 1)))),
       };

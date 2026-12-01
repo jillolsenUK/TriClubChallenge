@@ -6,7 +6,7 @@ const { Store } = require('./store');
 const { fetchTeams, fetchMessage } = require('./sheet');
 const { computeState } = require('./race');
 const { fetchWorkbook, extractTeamImages, saveThumbnails } = require('./images');
-const { ensurePrizes, claimPrize, publicSpots } = require('./prizes');
+const { ensurePrizes, claimPrize, parseView, spotsInView, spotForToken } = require('./prizes');
 const { isVisit, countVisit, visitSummary } = require('./visits');
 
 // Log anything unexpected rather than letting a background task stop the app.
@@ -135,16 +135,41 @@ app.post('/api/refresh', async (req, res) => {
   res.json(computeState(store.data, route, config));
 });
 
-// Hidden map prizes: where they are (no codes), and the first click on each gets its code.
-app.get('/api/prizes', (req, res) => res.json(publicSpots(config.prizes)));
-app.post('/api/prizes/:id', express.json({ limit: '1kb' }), (req, res) => {
-  const result = claimPrize(store.data, config.prizes, req.params.id, new Date(), String(req.body?.code || ''));
-  if (!result) return res.status(404).json({ error: 'No prize hidden there' });
+// Hidden map prizes. The page never gets a list of where they are: it asks
+// about the bit of map it's showing and gets back only what's in view (see
+// prizes.js). Each connection may ask 10 times a minute, so the map can't be
+// searched quickly by script. The count is kept in memory for one minute only
+// and isn't saved or tied to anything else.
+const PRIZE_LOOKS_PER_MINUTE = 10;
+let prizeLooks = new Map();
+setInterval(() => (prizeLooks = new Map()), 60 * 1000).unref();
+function tooManyLooks(req) {
+  const who = String(req.get('x-forwarded-for') || req.socket.remoteAddress || '').split(',')[0].trim();
+  const n = (prizeLooks.get(who) || 0) + 1;
+  prizeLooks.set(who, n);
+  return n > PRIZE_LOOKS_PER_MINUTE;
+}
+
+app.get('/api/prizes/settings', (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ minZoom: config.prizes.length ? Math.min(...config.prizes.map((s) => s.zoom)) : null });
+});
+app.get('/api/prizes/view', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (tooManyLooks(req)) return res.status(429).json({ error: 'Slow down' });
+  const view = parseView(req.query);
+  if (!view) return res.status(400).json({ error: 'Zoom in further' });
+  res.json(spotsInView(store.data, config.prizes, view));
+});
+app.post('/api/prizes/claim', express.json({ limit: '1kb' }), (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const spot = spotForToken(store.data, config.prizes, String(req.body?.token || ''));
+  if (!spot) return res.status(404).json({ error: 'No prize hidden there' });
+  const result = claimPrize(store.data, config.prizes, spot.id, new Date(), String(req.body?.code || ''));
   if (result.found && !result.again) {
     store.save();
-    console.log(`Hidden prize at ${req.params.id}: finder ${result.finder} of ${result.winners}, code ${result.code}, at ${new Date().toISOString()}`);
+    console.log(`Hidden prize at ${spot.id}: finder ${result.finder} of ${result.winners}, code ${result.code}, at ${new Date().toISOString()}`);
   }
-  res.set('Cache-Control', 'no-store').json(result);
+  res.json({ ...result, name: spot.name });
 });
 
 // Site visits: totals only.

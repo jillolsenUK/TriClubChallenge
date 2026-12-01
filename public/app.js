@@ -114,53 +114,45 @@
 
   // Faint snowflakes hidden around the map (the server says where). The first
   // person to click each gets that spot's code for extra km.
+  // Snowflakes are hidden on the server: the page asks only about the bit of map
+  // it's showing (once zoomed in far enough) and gets back what's in view.
   async function hidePrizes() {
-    let spots = [];
+    let minZoom = null;
     try {
-      spots = await (await fetch('api/prizes')).json();
+      minZoom = (await (await fetch('api/prizes/settings')).json()).minZoom;
     } catch (e) {
       return;
     }
-    const remember = (id, value) => {
+    if (minZoom == null) return;
+    const remember = (token, value) => {
       try {
-        if (value === undefined) return JSON.parse(localStorage.getItem('prize:' + id) || 'null');
-        localStorage.setItem('prize:' + id, JSON.stringify(value));
+        if (value === undefined) return JSON.parse(localStorage.getItem('prize:' + token) || 'null');
+        localStorage.setItem('prize:' + token, JSON.stringify(value));
       } catch (e) {
         return null;
       }
     };
-    // Each snowflake only appears once you've zoomed in to its spot's level
-    // (set by the organiser), so it has to be hunted for.
-    const shown = [];
-    const toggle = () => {
-      for (const { spot, marker } of shown) {
-        if (map.getZoom() >= spot.zoom) marker.addTo(map);
-        else marker.remove();
-      }
-    };
-    map.on('zoomend', toggle);
-    for (const spot of spots) {
+    const shown = new Map(); // token -> marker
+    const addSnowflake = (spot) => {
       const icon = L.divIcon({ className: 'hidden-prize', html: '<span>❄</span>', iconSize: [18, 18], iconAnchor: [9, 9] });
-      const marker = L.marker([spot.lat, spot.lon], { icon, keyboard: false, riseOnHover: true });
-      shown.push({ spot, marker });
+      const marker = L.marker([spot.lat, spot.lon], { icon, keyboard: false, riseOnHover: true }).addTo(map);
       const show = (html) =>
         L.popup({ maxWidth: 260, offset: [0, -4] }).setLatLng(marker.getLatLng()).setContent('<div class="np-popup">' + html + '</div>').openOn(map);
-      // The finder's code is remembered (for this visit, and in this browser) so they can see it again.
-      let mine = remember(spot.id);
+      // The finder's code is remembered in this browser so they can see it again.
+      let mine = remember(spot.token);
       marker.on('click', async () => {
         try {
-          // Send back any code this browser was given, so the finder sees it again,
-          // but not after the organiser has reset the prize with a new code.
           const res = await (
-            await fetch('api/prizes/' + encodeURIComponent(spot.id), {
+            await fetch('api/prizes/claim', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ code: mine ? mine.code : '' }),
+              body: JSON.stringify({ token: spot.token, code: mine ? mine.code : '' }),
             })
           ).json();
+          if (res.error) return show('This snowflake has melted. Move the map a little and look again.');
           if (res.found) {
             mine = { code: res.code, km: res.km };
-            remember(spot.id, mine);
+            remember(spot.token, mine);
             show(foundText(spot, res.code, res.km, res.finder, res.winners));
           } else {
             show(
@@ -174,8 +166,36 @@
           show('This snowflake is frozen solid. Try again in a moment.');
         }
       });
-    }
-    toggle();
+      shown.set(spot.token, marker);
+    };
+    let timer = null;
+    const look = async () => {
+      const z = map.getZoom();
+      if (z < minZoom) {
+        for (const m of shown.values()) m.remove();
+        shown.clear();
+        return;
+      }
+      const b = map.getBounds();
+      const q = new URLSearchParams({ n: b.getNorth(), s: b.getSouth(), e: b.getEast(), w: b.getWest(), z: String(z) });
+      try {
+        const res = await fetch('api/prizes/view?' + q);
+        // Too many looks this minute: look again shortly, in case the map stays here.
+        if (res.status === 429) return void (timer = setTimeout(look, 15000));
+        if (!res.ok) return; // too far out: try again on the next move
+        const spots = await res.json();
+        const keep = new Set(spots.map((s) => s.token));
+        for (const [token, m] of shown) if (!keep.has(token)) (m.remove(), shown.delete(token));
+        for (const spot of spots) if (!shown.has(spot.token)) addSnowflake(spot);
+      } catch (e) {
+        /* try again on the next move */
+      }
+    };
+    map.on('moveend', () => {
+      clearTimeout(timer);
+      timer = setTimeout(look, 300);
+    });
+    look();
   }
   const foundText = (spot, code, km, finder, winners) =>
     '<strong>🎉 You found the secret snowflake at ' + esc(spot.name) + '!</strong><br>' +

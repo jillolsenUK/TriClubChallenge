@@ -55,12 +55,17 @@ Faint ❄ snowflakes are hidden on the map at **the North Pole** (as far north a
 **Hyde Park in Sydney** (a twist on the London start), **Mount Teide in Tenerife**, **Girona** **Kailua Pier in
 Kailua-Kona, Hawaii** (the Ironman World Championship swim start) and **the Home Alone house** (671 Lincoln Avenue,
 Winnetka, Illinois). They're small
-blue snowflakes that only appear once you zoom in close (zoom level 6 by default; the page opens at about 4 on a
-desktop and 3 on a phone), so finding them means zooming in on the right part of the map. The **first** person to click each one (or the first few, see `…_WINNERS`) gets that spot's
+blue snowflakes that only appear once you zoom in close (zoom level 10, about one city, by default; the page opens at
+about 4 on a desktop and 3 on a phone), so finding them means zooming in on the right part of the map. The **first** person to click each one (or the first few, see `…_WINNERS`) gets that spot's
 prize code, worth 50 km (Girona: 100 km). The finder chooses how to use it: as a **present** 🎁, adding the km to their own
 team, or as a **prank** 😈, taking the km off another team. Anyone after that is told someone got there first, and the finder sees their code
 again if they click again in the same browser. They send the code and their choice to the organiser, who adds the km to
 the Present (Charm) columns of their team, or to the Prank (Hex) columns of the team they picked.
+
+The hiding places aren't in the page either, so they can't be found by searching its code: the page tells the server
+which bit of the map it's showing and gets back only snowflakes inside that view, at or above their zoom level. Each
+comes with a one-off token, the only way to claim it. Each connection can ask 10 times a minute (counted in memory for a
+minute, never saved), so scanning the whole map by script at zoom 10 would take days; raise the zoom to make it longer.
 
 Codes are never in the page; only the server knows them. Set each spot's code in the Azure environment variables:
 `NORTH_POLE_CODE`, `SYDNEY_CODE`, `TENERIFE_CODE`, `GIRONA_CODE`, `KONA_CODE`, `HOME_ALONE_CODE`. Without one, a random code (e.g. `TEIDE-Y6JT58`) is
@@ -113,7 +118,7 @@ npm test
 | `NORTH_POLE_WINNERS`, `SYDNEY_WINNERS`, `TENERIFE_WINNERS`, `GIRONA_WINNERS`, `KONA_WINNERS`, `HOME_ALONE_WINNERS` | `PRIZE_WINNERS` (1) | How many finders win that prize. With more than one, each gets their own numbered code (e.g. `TriCamp2027-1`, `TriCamp2027-2`) |
 | `PRIZE_WINNERS` | `1` | The same, for every prize without its own setting |
 | `NORTH_POLE_ENABLED`, `SYDNEY_ENABLED`, `TENERIFE_ENABLED`, `GIRONA_ENABLED`, `KONA_ENABLED`, `HOME_ALONE_ENABLED` | `true` | `false` hides that spot's snowflake and stops it being claimed |
-| `PRIZE_ZOOM` | `6` | How far you must zoom in before the snowflakes appear (higher = harder) |
+| `PRIZE_ZOOM` | `10` | How far you must zoom in before the snowflakes appear (higher = harder) |
 | `NORTH_POLE_ZOOM`, `SYDNEY_ZOOM`, `TENERIFE_ZOOM`, `GIRONA_ZOOM`, `KONA_ZOOM`, `HOME_ALONE_ZOOM` | `PRIZE_ZOOM` | The same, for one spot |
 | `SHOW_VISIT_COUNTER` | `false` | Show the number of site visits at the bottom of the page |
 | `ADMIN_KEY` | – | If set, the Refresh button asks for this key |
