@@ -502,3 +502,38 @@ test("the page only learns about a snowflake that's in view and zoomed in to, an
   const reset = [{ ...spots[0], code: 'NewHunt' }, spots[1]];
   assert.strictEqual(spotForToken(data, reset, seen[0].token), null);
 });
+
+test('a connection that keeps searching too fast is blocked from the prize hunt for a while, in memory only', () => {
+  const { PrizeLimiter, clientKey } = require('../src/limiter');
+  const lim = new PrizeLimiter({ perMinute: 10, strikes: 3, banHours: 24 });
+  const MIN = 60 * 1000;
+  const minute = (start, n = 12) => Array.from({ length: n }, (_, i) => lim.look('a', start + i));
+  // A normal player: 10 looks a minute are fine.
+  assert.deepStrictEqual(new Set(minute(0, 10)), new Set(['ok']));
+  // Over the limit: slowed down, then blocked on the third minute over within an hour.
+  assert.deepStrictEqual(minute(1 * MIN).slice(9), ['ok', 'slow', 'slow']);
+  assert.deepStrictEqual(minute(2 * MIN).slice(9), ['ok', 'slow', 'slow']);
+  let bans = 0;
+  const third = Array.from({ length: 12 }, (_, i) => lim.look('a', 3 * MIN + i, () => bans++));
+  assert.deepStrictEqual(third.slice(9), ['ok', 'banned', 'banned']);
+  assert.strictEqual(bans, 1);
+  assert.strictEqual(lim.isBanned('a', 3 * MIN + 1000), true);
+  assert.strictEqual(lim.look('b', 3 * MIN), 'ok'); // others are unaffected
+  // The block wears off after 24 hours.
+  assert.strictEqual(lim.isBanned('a', 3 * MIN + 24 * 60 * MIN - 1000), true);
+  assert.strictEqual(lim.isBanned('a', 3 * MIN + 24 * 60 * MIN + 1000), false);
+  // Going over once an hour now and then isn't a ban.
+  const lim2 = new PrizeLimiter({ perMinute: 10, strikes: 3, banHours: 24 });
+  for (const start of [0, 70 * MIN, 140 * MIN]) for (let i = 0; i < 12; i++) lim2.look('c', start + i);
+  assert.strictEqual(lim2.isBanned('c', 141 * MIN), false);
+  // Tidying forgets expired entries.
+  lim.tidy(3 * MIN + 25 * 60 * MIN);
+  assert.strictEqual(lim.bans.size + lim.looks.size + lim.overs.size, 0);
+
+  // Which address: Azure's own record, not an earlier (fakeable) forwarded-for entry, without the port.
+  const req = (h) => ({ get: (k) => h[k.toLowerCase()], socket: { remoteAddress: '::ffff:10.0.0.1' } });
+  assert.strictEqual(clientKey(req({ 'x-client-ip': '81.2.69.160' })), '81.2.69.160');
+  assert.strictEqual(clientKey(req({ 'x-forwarded-for': '1.1.1.1, 81.2.69.160:51234' })), '81.2.69.160');
+  assert.strictEqual(clientKey(req({ 'x-forwarded-for': '[2001:db8::1]:443' })), '2001:db8::1');
+  assert.strictEqual(clientKey(req({})), '10.0.0.1');
+});

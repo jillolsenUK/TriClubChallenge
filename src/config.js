@@ -29,6 +29,12 @@ module.exports = {
   dataDir: env.DATA_DIR || (env.WEBSITE_SITE_NAME ? '/home/data' : path.join(__dirname, '..', 'data')),
   refreshMinutes: num(env.REFRESH_MINUTES, 15),
   adminKey: env.ADMIN_KEY || '',
+  // Scripted searching of the prize hunt: looks per minute per connection, how
+  // many times over that (within an hour) gets a connection blocked from the hunt,
+  // and for how long.
+  prizeLooksPerMinute: Math.max(1, num(env.PRIZE_LOOKS_PER_MINUTE, 10)),
+  prizeBanStrikes: Math.max(1, num(env.PRIZE_BAN_STRIKES, 3)),
+  prizeBanHours: Math.max(0, num(env.PRIZE_BAN_HOURS, 24)),
   // Show the site-visit count at the bottom of the page (it's always at /api/visits).
   showVisitCounter: /^(true|1|yes|on)$/i.test(String(env.SHOW_VISIT_COUNTER || '').trim()),
   // Hidden map prizes. Each spot's code comes from its environment variable

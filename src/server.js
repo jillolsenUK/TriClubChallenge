@@ -8,6 +8,7 @@ const { computeState } = require('./race');
 const { fetchWorkbook, extractTeamImages, saveThumbnails } = require('./images');
 const { ensurePrizes, claimPrize, parseView, spotsInView, spotForToken } = require('./prizes');
 const { isVisit, countVisit, visitSummary } = require('./visits');
+const { PrizeLimiter, clientKey } = require('./limiter');
 
 // Log anything unexpected rather than letting a background task stop the app.
 process.on('unhandledRejection', (err) => console.error('Unexpected error (the app keeps running):', err));
@@ -137,31 +138,32 @@ app.post('/api/refresh', async (req, res) => {
 
 // Hidden map prizes. The page never gets a list of where they are: it asks
 // about the bit of map it's showing and gets back only what's in view (see
-// prizes.js). Each connection may ask 10 times a minute, so the map can't be
-// searched quickly by script. The count is kept in memory for one minute only
-// and isn't saved or tied to anything else.
-const PRIZE_LOOKS_PER_MINUTE = 10;
-let prizeLooks = new Map();
-setInterval(() => (prizeLooks = new Map()), 60 * 1000).unref();
-function tooManyLooks(req) {
-  const who = String(req.get('x-forwarded-for') || req.socket.remoteAddress || '').split(',')[0].trim();
-  const n = (prizeLooks.get(who) || 0) + 1;
-  prizeLooks.set(who, n);
-  return n > PRIZE_LOOKS_PER_MINUTE;
-}
+// prizes.js). Looks are limited per connection, and a connection that keeps
+// going over the limit is blocked from the hunt for a while (see limiter.js:
+// in memory only, never saved or logged).
+const limiter = new PrizeLimiter({
+  perMinute: config.prizeLooksPerMinute,
+  strikes: config.prizeBanStrikes,
+  banHours: config.prizeBanHours,
+});
+setInterval(() => limiter.tidy(), 10 * 60 * 1000).unref();
+const noteBan = () => console.warn(`Prize hunt: a connection kept searching too fast and is blocked for ${config.prizeBanHours} hours`);
 
 app.get('/api/prizes/settings', (req, res) => {
   res.set('Cache-Control', 'no-store').json({ minZoom: config.prizes.length ? Math.min(...config.prizes.map((s) => s.zoom)) : null });
 });
 app.get('/api/prizes/view', (req, res) => {
   res.set('Cache-Control', 'no-store');
-  if (tooManyLooks(req)) return res.status(429).json({ error: 'Slow down' });
+  const look = limiter.look(clientKey(req), Date.now(), noteBan);
+  if (look === 'banned') return res.status(403).json({ error: 'Blocked from the prize hunt for searching too fast' });
+  if (look === 'slow') return res.status(429).json({ error: 'Slow down' });
   const view = parseView(req.query);
   if (!view) return res.status(400).json({ error: 'Zoom in further' });
   res.json(spotsInView(store.data, config.prizes, view));
 });
 app.post('/api/prizes/claim', express.json({ limit: '1kb' }), (req, res) => {
   res.set('Cache-Control', 'no-store');
+  if (limiter.isBanned(clientKey(req))) return res.status(403).json({ error: 'Blocked from the prize hunt for searching too fast' });
   const spot = spotForToken(store.data, config.prizes, String(req.body?.token || ''));
   if (!spot) return res.status(404).json({ error: 'No prize hidden there' });
   const result = claimPrize(store.data, config.prizes, spot.id, new Date(), String(req.body?.code || ''));

@@ -149,6 +149,7 @@
               body: JSON.stringify({ token: spot.token, code: mine ? mine.code : '' }),
             })
           ).json();
+          if (res.error && /blocked/i.test(res.error)) return show('🚫 You have been blocked from the prize hunt for searching too fast.');
           if (res.error) return show('This snowflake has melted. Move the map a little and look again.');
           if (res.found) {
             mine = { code: res.code, km: res.km };
@@ -182,6 +183,13 @@
         const res = await fetch('api/prizes/view?' + q);
         // Too many looks this minute: look again shortly, in case the map stays here.
         if (res.status === 429) return void (timer = setTimeout(look, 15000));
+        if (res.status === 403) {
+          // Blocked for searching by script: stop looking for this visit.
+          map.off('moveend', onMove);
+          for (const m of shown.values()) m.remove();
+          shown.clear();
+          return;
+        }
         if (!res.ok) return; // too far out: try again on the next move
         const spots = await res.json();
         const keep = new Set(spots.map((s) => s.token));
@@ -191,10 +199,11 @@
         /* try again on the next move */
       }
     };
-    map.on('moveend', () => {
+    const onMove = () => {
       clearTimeout(timer);
       timer = setTimeout(look, 300);
-    });
+    };
+    map.on('moveend', onMove);
     look();
   }
   const foundText = (spot, code, km, finder, winners) =>

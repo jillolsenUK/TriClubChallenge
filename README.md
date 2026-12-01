@@ -66,6 +66,9 @@ The hiding places aren't in the page either, so they can't be found by searching
 which bit of the map it's showing and gets back only snowflakes inside that view, at or above their zoom level. Each
 comes with a one-off token, the only way to claim it. Each connection can ask 10 times a minute (counted in memory for a
 minute, never saved), so scanning the whole map by script at zoom 10 would take days; raise the zoom to make it longer.
+A connection that keeps going over that limit (3 times within an hour) is almost certainly a script, and is blocked from
+the prize hunt, though not the rest of the site, for 24 hours. Blocks are held in memory only, never saved or logged
+(the log just says that a connection was blocked) and are cleared by restarting the app.
 
 Codes are never in the page; only the server knows them. Set each spot's code in the Azure environment variables:
 `NORTH_POLE_CODE`, `SYDNEY_CODE`, `TENERIFE_CODE`, `GIRONA_CODE`, `KONA_CODE`, `HOME_ALONE_CODE`. Without one, a random code (e.g. `TEIDE-Y6JT58`) is
@@ -121,6 +124,9 @@ npm test
 | `PRIZE_ZOOM` | `10` | How far you must zoom in before the snowflakes appear (higher = harder) |
 | `NORTH_POLE_ZOOM`, `SYDNEY_ZOOM`, `TENERIFE_ZOOM`, `GIRONA_ZOOM`, `KONA_ZOOM`, `HOME_ALONE_ZOOM` | `PRIZE_ZOOM` | The same, for one spot |
 | `SHOW_VISIT_COUNTER` | `false` | Show the number of site visits at the bottom of the page |
+| `PRIZE_LOOKS_PER_MINUTE` | `10` | How often each connection may look at the map for prizes |
+| `PRIZE_BAN_STRIKES` | `3` | Going over that limit this many times within an hour blocks the connection from the prize hunt |
+| `PRIZE_BAN_HOURS` | `24` | How long that block lasts |
 | `ADMIN_KEY` | – | If set, the Refresh button asks for this key |
 | `DATA_DIR` | `./data` (`/home/data` on Azure) | Where `store.json` is kept |
 
